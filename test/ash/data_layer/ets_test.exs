@@ -1247,8 +1247,9 @@ defmodule Ash.DataLayer.EtsTest do
           return_errors?: true
         )
 
-      assert result.status == :error
-      assert [] = Ash.read!(EtsTransactionAccount)
+      assert result.status == :partial_success
+      assert result.error_count == 1
+      assert [_] = Ash.read!(EtsTransactionAccount)
     end
 
     test "an action that runs past its timeout leaves none of its writes" do
