@@ -1159,7 +1159,7 @@ defmodule Ash.Policy.Authorizer do
               |> Ash.Query.set_context(
                 if(accessing_from, do: %{accessing_from: accessing_from}, else: %{})
               )
-              |> Ash.Query.for_read(action.name, actor: acc.actor)
+              |> Ash.Query.for_read(action.name, %{}, actor: acc.actor, domain: domain)
 
             authorizer =
               ensure_context_in_authorizer(authorizer, %{

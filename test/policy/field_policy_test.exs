@@ -787,4 +787,99 @@ defmodule Ash.Test.Policy.FieldPolicyTest do
       assert project.aggregates.long_ticket_count == 1
     end
   end
+
+  describe "relationship filters on domains requiring an actor" do
+    defmodule RequireActorChild do
+      use Ash.Resource,
+        domain: Ash.Test.Policy.FieldPolicyTest.RequireActorDomain,
+        data_layer: Ash.DataLayer.Ets,
+        authorizers: [Ash.Policy.Authorizer]
+
+      ets do
+        private?(true)
+      end
+
+      attributes do
+        uuid_primary_key :id
+        attribute :code, :string, public?: true
+        attribute :parent_id, :uuid, public?: true
+      end
+
+      actions do
+        defaults [:read, create: :*]
+      end
+
+      policies do
+        policy always() do
+          authorize_if always()
+        end
+      end
+
+      field_policies do
+        field_policy :* do
+          authorize_if actor_attribute_equals(:allowed, true)
+        end
+      end
+    end
+
+    defmodule RequireActorParent do
+      use Ash.Resource,
+        domain: Ash.Test.Policy.FieldPolicyTest.RequireActorDomain,
+        data_layer: Ash.DataLayer.Ets,
+        authorizers: [Ash.Policy.Authorizer]
+
+      ets do
+        private?(true)
+      end
+
+      attributes do
+        uuid_primary_key :id
+      end
+
+      relationships do
+        has_many :children, RequireActorChild, destination_attribute: :parent_id, public?: true
+      end
+
+      actions do
+        defaults [:read, create: :*]
+      end
+
+      policies do
+        policy always() do
+          authorize_if always()
+        end
+      end
+    end
+
+    defmodule RequireActorDomain do
+      use Ash.Domain
+
+      authorization do
+        require_actor? true
+      end
+
+      resources do
+        resource RequireActorParent
+        resource RequireActorChild
+      end
+    end
+
+    test "passes actor when building the related query for a field policy" do
+      actor = %{allowed: true}
+      parent = Ash.create!(RequireActorParent, %{}, actor: actor)
+      Ash.create!(RequireActorChild, %{code: "A", parent_id: parent.id}, actor: actor)
+
+      assert [%{id: id}] =
+               RequireActorParent
+               |> Ash.Query.filter_input(%{children: %{code: %{eq: "A"}}})
+               |> Ash.read!(actor: actor, authorize?: true)
+
+      assert id == parent.id
+
+      assert [] =
+               RequireActorParent
+               |> Ash.Query.filter_input(%{children: %{code: %{eq: "A"}}})
+               |> Ash.read!(actor: %{allowed: false}, authorize?: true)
+    end
+  end
 end
