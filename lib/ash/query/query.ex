@@ -4928,9 +4928,13 @@ defmodule Ash.Query do
 
   defp filter_after_distinct(
          query,
-         %{context: %{private: %{filter_after_distinct: %Ash.Filter{} = filter}}} = ash_query
+         %{
+           resource: resource,
+           distinct: [_ | _],
+           context: %{private: %{filter_after_distinct: %Ash.Filter{resource: resource} = filter}}
+         }
        ) do
-    Ash.DataLayer.filter(query, filter, ash_query.resource)
+    Ash.DataLayer.filter(query, filter, resource)
   end
 
   defp filter_after_distinct(query, _ash_query), do: {:ok, query}
