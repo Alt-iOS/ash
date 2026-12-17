@@ -4662,6 +4662,7 @@ defmodule Ash.Query do
              ash_query.resource
            ),
          {:ok, query} <- Ash.DataLayer.distinct(query, ash_query.distinct, resource),
+         {:ok, query} <- filter_after_distinct(query, ash_query),
          {:ok, query} <- Ash.DataLayer.limit(query, ash_query.limit, resource),
          {:ok, query} <- Ash.DataLayer.offset(query, ash_query.offset, resource),
          {:ok, query} <- Ash.DataLayer.lock(query, ash_query.lock, resource),
@@ -4924,6 +4925,15 @@ defmodule Ash.Query do
         do_validate_load(relationship.destination, other, [key | path])
     end
   end
+
+  defp filter_after_distinct(
+         query,
+         %{context: %{private: %{filter_after_distinct: %Ash.Filter{} = filter}}} = ash_query
+       ) do
+    Ash.DataLayer.filter(query, filter, ash_query.resource)
+  end
+
+  defp filter_after_distinct(query, _ash_query), do: {:ok, query}
 
   defp maybe_filter(query, %{filter: nil}, _) do
     {:ok, query}

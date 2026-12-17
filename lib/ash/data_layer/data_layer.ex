@@ -124,6 +124,7 @@ defmodule Ash.DataLayer do
           | :keyset
           | :transact
           | :filter
+          | {:filter, :after_distinct}
           | :composite_type
           | {:lock, lock_type()}
           | {:filter_expr, struct}

@@ -4599,6 +4599,7 @@ defmodule Ash.Actions.Read do
             |> Ash.Query.unset(:sort)
             |> Map.put(:sort, Ash.Sort.reverse(limited.sort))
             |> Map.put(:sort_input_indices, limited.sort_input_indices)
+            |> keep_distinct_choice(limited.sort)
           else
             limited
           end
@@ -4617,7 +4618,7 @@ defmodule Ash.Actions.Read do
                after_or_before
              ) do
           {:ok, filter} ->
-            {:ok, Ash.Query.do_filter(reversed, filter)}
+            {:ok, keyset_filter(reversed, filter)}
 
           {:error, error} ->
             {:error, error}
@@ -4627,6 +4628,33 @@ defmodule Ash.Actions.Read do
       end
     end
   end
+
+  # A reversed sort would also change which record `distinct` keeps for each
+  # group, so the records are still chosen by the original sort.
+  defp keep_distinct_choice(%{distinct: [_ | _], distinct_sort: []} = query, sort) do
+    if Ash.DataLayer.data_layer_can?(query.resource, :distinct_sort) do
+      %{query | distinct_sort: sort}
+    else
+      query
+    end
+  end
+
+  defp keep_distinct_choice(query, _sort), do: query
+
+  # A keyset points at a record of the distinct result, so it filters those
+  # records instead of the rows `distinct` chooses them from.
+  defp keyset_filter(%{distinct: [_ | _]} = query, filter) do
+    if Ash.DataLayer.data_layer_can?(query.resource, {:filter, :after_distinct}) do
+      keyset = Ash.Query.do_filter(%{query | filter: nil}, filter)
+
+      %{query | errors: keyset.errors}
+      |> Ash.Query.set_context(%{private: %{filter_after_distinct: keyset.filter}})
+    else
+      Ash.Query.do_filter(query, filter)
+    end
+  end
+
+  defp keyset_filter(query, filter), do: Ash.Query.do_filter(query, filter)
 
   defp load_and_select_sort(query, page_opts) do
     if Application.get_env(:ash, :show_keysets_for_all_actions?, true) do
